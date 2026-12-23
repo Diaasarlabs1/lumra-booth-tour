@@ -47,10 +47,11 @@ function links(s){ // what can be seen from here
   for(const o of S) o.vis=o!==s&&Math.hypot(o.pos[0]-s.pos[0],o.pos[1]-s.pos[1])<9&&sees(s,[o.pos[0],o.pos[1],o.floor+.05],.5);
   for(const h of D.details) h.vis=h.from.includes(s.id)}
 
+let want=null; // the last place asked for wins, also while walking or loading
 async function go(s,opt={}){
-  if(move||!s||s===cur&&!opt.first) return; stopHint(); $('#wait').hidden=false;
-  try{await load(s)}catch{$('#wait').hidden=true;toast('This view did not load. Check the connection and try again.');return}
-  $('#wait').hidden=true; if(move) return;
+  if(!s) return; if(move){want=[s,opt];return} if(s===cur&&!opt.first){want=null;$('#wait').hidden=true;return} const ask=want=[s,opt]; stopHint(); $('#wait').hidden=false;
+  try{await load(s)}catch{if(want!==ask) return;want=null;$('#wait').hidden=true;toast('This view did not load. Check the connection and try again.');return}
+  if(want!==ask||move) return; want=null; $('#wait').hidden=true;
   if(!cur||calm&&!opt.first||opt.first){cur=s;[yaw,pitch]=aim(s,s.look);if(opt.intro){if(cam.aspect>1.2)yaw-=.3;else{pitch-=.26;yaw+=.03;fov=tfov=92}}tyaw=yaw;tpitch=pitch;arrive();return}
   const dist=V(...cur.pos).distanceTo(V(...s.pos)); move={a:cur,b:s,t:0,len:Math.min(2.6,Math.max(1,.65+dist*.28))*(auto?1.35:1),y0:yaw,p0:pitch};
   // long or blocked walks: move a short way out of one stop and a short way into the next, so the camera never passes through furniture
@@ -99,7 +100,7 @@ $('#enter').onclick=()=>{document.body.classList.add('in');$('#intro').inert=tru
 const ease=t=>t*t*t*(t*(t*6-15)+10); let last=0; const tmp=V(0,0,0);
 function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;dirty=true} addEventListener('resize',size);size();
 function frame(now){requestAnimationFrame(frame); const dt=Math.min(.12,(now-last)/1000);last=now; if(!cur) return;
-  if(move){move.t+=dt/move.len;const e=ease(Math.min(1,move.t));cam.position.lerpVectors(V(...move.a.pos),V(...move.b.pos),e);yaw=tyaw=move.y0+(move.y1-move.y0)*e;pitch=tpitch=move.p0+(move.p1-move.p0)*e;move.e=e;dirty=true;if(move.t>=1){cur=move.b;move=null;arrive()}}
+  if(move){move.t+=dt/move.len;const e=ease(Math.min(1,move.t));cam.position.lerpVectors(V(...move.a.pos),V(...move.b.pos),e);yaw=tyaw=move.y0+(move.y1-move.y0)*e;pitch=tpitch=move.p0+(move.p1-move.p0)*e;move.e=e;dirty=true;if(move.t>=1){cur=move.b;move=null;arrive();if(want){const n=want;want=null;go(...n)}}}
   else cam.position.set(...cur.pos);
   if(auto&&!move){autoT+=dt;tyaw+=dt*.11;dirty=true;if(autoT>5.5){const n=D.route[(D.route.indexOf(cur.id)+1)%D.route.length];autoT=0;go(byId[n])}}
   const k=1-Math.exp(-dt*13);yaw+=(tyaw-yaw)*k;pitch+=(tpitch-pitch)*k;fov+=(tfov-fov)*k;if(Math.abs(tyaw-yaw)+Math.abs(tpitch-pitch)+Math.abs(tfov-fov)*.01>1e-4)dirty=true;
